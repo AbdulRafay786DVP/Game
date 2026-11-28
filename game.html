@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catch the Stars</title>
+    <style>
+        :root {
+            --night: #07111f;
+            --panel: #10243a;
+            --blue: #5bd6ff;
+            --yellow: #ffd166;
+            --text: #f6fbff;
+            --muted: #a9bfd1;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            color: var(--text);
+            font-family: Trebuchet MS, sans-serif;
+            background: radial-gradient(circle at top, #163a5a, var(--night) 65%);
+        }
+
+        .game-shell {
+            width: min(100%, 720px);
+            padding: 24px;
+            border: 1px solid #29516e;
+            border-radius: 18px;
+            background: rgba(16, 36, 58, 0.94);
+            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+        }
+
+        header { display: flex; justify-content: space-between; gap: 16px; align-items: end; }
+        h1 { margin: 0; color: var(--yellow); font-size: clamp(2rem, 7vw, 3.5rem); }
+        p { margin: 6px 0 0; color: var(--muted); }
+
+        .scoreboard { display: flex; gap: 14px; text-align: center; }
+        .score-box { min-width: 76px; padding: 8px 12px; border: 1px solid #35647f; border-radius: 10px; }
+        .score-box strong { display: block; color: var(--blue); font-size: 1.5rem; }
+        .score-box span { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; }
+
+        #game-area {
+            position: relative;
+            height: min(62vh, 430px);
+            min-height: 300px;
+            margin-top: 22px;
+            overflow: hidden;
+            border: 2px solid #2e6f8d;
+            border-radius: 14px;
+            background-color: #081a2b;
+            background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px);
+            background-size: 36px 36px;
+        }
+
+        #player {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            width: 74px;
+            height: 24px;
+            border-radius: 50% 50% 12px 12px;
+            background: var(--blue);
+            box-shadow: 0 0 18px var(--blue);
+            transform: translateX(-50%);
+        }
+
+        #player::before { content: ""; position: absolute; left: 12px; right: 12px; top: -10px; height: 15px; border-radius: 50% 50% 0 0; background: #c7f2ff; }
+
+        .star { position: absolute; width: 22px; height: 22px; color: var(--yellow); font-size: 25px; line-height: 20px; text-shadow: 0 0 12px var(--yellow); }
+        #message { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 1.1rem; pointer-events: none; }
+
+        .controls { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
+        button { border: 0; border-radius: 10px; padding: 11px 18px; color: var(--night); background: var(--yellow); font: inherit; font-weight: bold; cursor: pointer; }
+        button:hover { background: #ffe49b; }
+        .move-button { width: 64px; font-size: 1.3rem; }
+        .back-link { display: inline-block; margin-top: 16px; color: var(--blue); }
+
+        @media (max-width: 520px) { .game-shell { padding: 16px; } header { display: block; } .scoreboard { margin-top: 16px; } }
+    </style>
+</head>
+<body>
+    <main class="game-shell">
+        <header>
+            <div>
+                <h1>Catch the Stars</h1>
+                <p>Move the boat and catch as many stars as you can.</p>
+            </div>
+            <div class="scoreboard">
+                <div class="score-box"><strong id="score">0</strong><span>Score</span></div>
+                <div class="score-box"><strong id="time">30</strong><span>Seconds</span></div>
+            </div>
+        </header>
+
+        <section id="game-area" aria-label="Catch the stars game">
+            <div id="message">Press Start to play</div>
+            <div id="player"></div>
+        </section>
+
+        <div class="controls">
+            <button class="move-button" id="left-button" aria-label="Move left">&#8592;</button>
+            <button id="start-button">Start Game</button>
+            <button class="move-button" id="right-button" aria-label="Move right">&#8594;</button>
+        </div>
+        <a class="back-link" href="index.html">Back to home</a>
+    </main>
+
+    <script>
+        const gameArea = document.querySelector('#game-area');
+        const player = document.querySelector('#player');
+        const scoreText = document.querySelector('#score');
+        const timeText = document.querySelector('#time');
+        const message = document.querySelector('#message');
+        const startButton = document.querySelector('#start-button');
+        let playerX = 50;
+        let score = 0;
+        let timeLeft = 30;
+        let gameRunning = false;
+        let starTimer;
+        let clockTimer;
+
+        function movePlayer(direction) {
+            if (!gameRunning) return;
+            playerX = Math.max(7, Math.min(93, playerX + direction * 5));
+            player.style.left = `${playerX}%`;
+        }
+
+        function createStar() {
+            if (!gameRunning) return;
+            const star = document.createElement('span');
+            star.className = 'star';
+            star.textContent = '*';
+            star.style.left = `${Math.random() * 92 + 2}%`;
+            star.style.top = '-28px';
+            gameArea.appendChild(star);
+            let top = -28;
+            const fall = setInterval(() => {
+                top += 4;
+                star.style.top = `${top}px`;
+                const starRect = star.getBoundingClientRect();
+                const playerRect = player.getBoundingClientRect();
+                if (starRect.bottom >= playerRect.top && starRect.left < playerRect.right && starRect.right > playerRect.left) {
+                    score++;
+                    scoreText.textContent = score;
+                    star.remove();
+                    clearInterval(fall);
+                } else if (top > gameArea.clientHeight) {
+                    star.remove();
+                    clearInterval(fall);
+                }
+            }, 25);
+        }
+
+        function endGame() {
+            gameRunning = false;
+            clearInterval(starTimer);
+            clearInterval(clockTimer);
+            document.querySelectorAll('.star').forEach(star => star.remove());
+            message.textContent = `Time's up! You caught ${score} star${score === 1 ? '' : 's'}.`;
+            message.style.display = 'grid';
+            startButton.textContent = 'Play Again';
+        }
+z
+        function startGame() {
+            score = 0;
+            timeLeft = 30;
+            scoreText.textContent = score;
+            timeText.textContent = timeLeft;
+            playerX = 50;
+            player.style.left = '50%';
+            message.style.display = 'none';
+            startButton.textContent = 'Restart';
+            gameRunning = true;
+            clearInterval(starTimer);
+            clearInterval(clockTimer);
+            starTimer = setInterval(createStar, 650);
+            clockTimer = setInterval(() => {
+                timeLeft--;
+                timeText.textContent = timeLeft;
+                if (timeLeft <= 0) endGame();
+            }, 1000);
+        }
+
+        document.addEventListener('keydown', event => {
+            if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') movePlayer(-1);
+            if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') movePlayer(1);
+            if (event.key === 'Enter' && !gameRunning) startGame();
+        });
+        document.querySelector('#left-button').addEventListener('click', () => movePlayer(-1));
+        document.querySelector('#right-button').addEventListener('click', () => movePlayer(1));
+        startButton.addEventListener('click', startGame);
+    </script>
+</body>
+</html>
